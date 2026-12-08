@@ -16,11 +16,11 @@
   var HUB = HUBQ ? decodeURIComponent(HUBQ) : 'http://192.168.3.96:8099';
   var DEMO = /[?&]demo\b/.test(location.search);
   var SPOTIFY = 'media_player.spotify';
-  var PAGES = [{ id: 'now', name: 'Now', key: 403 }, { id: 'rooms', name: 'Rooms', key: 404 }, { id: 'devices', name: 'Devices' }, { id: 'cool', name: 'Cooling', key: 405 }, { id: 'music', name: 'Music', key: 406 },
+  var PAGES = [{ id: 'now', name: 'Now', key: 403 }, { id: 'rooms', name: 'Rooms', key: 404 }, { id: 'map', name: '3D Home' }, { id: 'devices', name: 'Devices' }, { id: 'cool', name: 'Cooling', key: 405 }, { id: 'music', name: 'Music', key: 406 },
     { id: 'scenes', name: 'Scenes' }, { id: 'cameras', name: 'Cameras' }, { id: 'energy', name: 'Energy' }, { id: 'insights', name: 'Insights' }, { id: 'security', name: 'Security' }, { id: 'health', name: 'Health' }];
   // ---------- language: English / Arabic (toggle tab in the header; remembered on the TV) ----------
   var LANG = (function () { try { return localStorage.getItem('y214hub.lang') || 'en'; } catch (e) { return 'en'; } })();
-  var AR = { 'Doorbell snapshot':'صورة جرس الباب','Snapshot unavailable':'الصورة غير متاحة','House map':'خريطة المنزل','Live view':'بث مباشر','On / Off':'تشغيل / إيقاف', 'Target':'الهدف', 'Live feed unavailable':'البث المباشر غير متاح', 'OK for live view':'اضغط للبث المباشر', 'Connecting live feed':'جار الاتصال بالبث المباشر', 'Lighting':'الإضاءة','Climate':'التكييف','Security':'الأمان','Media':'الوسائط','Home':'الرئيسية','No reading':'لا توجد قراءة','Demo camera':'كاميرا تجريبية',
+  var AR = { 'Doorbell snapshot':'صورة جرس الباب','Snapshot unavailable':'الصورة غير متاحة','House map':'خريطة المنزل','3D Home':'المنزل ثلاثي الأبعاد','Open the 3D house':'افتح المنزل ثلاثي الأبعاد','The real model of the flat with every device in its place':'النموذج الحقيقي للشقة وكل جهاز في مكانه','Live view':'بث مباشر','On / Off':'تشغيل / إيقاف', 'Target':'الهدف', 'Live feed unavailable':'البث المباشر غير متاح', 'OK for live view':'اضغط للبث المباشر', 'Connecting live feed':'جار الاتصال بالبث المباشر', 'Lighting':'الإضاءة','Climate':'التكييف','Security':'الأمان','Media':'الوسائط','Home':'الرئيسية','No reading':'لا توجد قراءة','Demo camera':'كاميرا تجريبية',
     Cameras: 'الكاميرات', Energy: 'الطاقة', Power: 'القدرة', 'Energy meters': 'عدادات الطاقة',
     'OK for snapshot': 'اضغط لعرض الصورة', 'Snapshot unavailable': 'الصورة غير متاحة',
     'Demo camera': 'كاميرا تجريبية', 'Loading snapshot': 'جار تحميل الصورة',
@@ -596,13 +596,21 @@
     var title = PAGES.find(function (entry) { return entry.id === page; });
     $('section-title').textContent = title ? T(({now:'Home',cool:'Climate',music:'Media'})[page] || title.name) : '';
     renderTabs(); var g = $('grid'); g.textContent = ''; model = {};
+    // v2.7.4 (08.12.26, owner: "the house 3d real viewer integration ... is not there"): the viewer was only reachable through a 13 px strip on Home.
+    // It now has its own tab with one large tile; OK opens the same viewer (openMap).
+    if (page === 'map') {
+      document.body.classList.remove('home');
+      var hero = el('div', 'tile nav map-hero'); hero.dataset.kind = 'map'; hero.dataset.key = 'house-map';
+      hero.append(el('div', 'name', display('Open the 3D house')), el('div', 'sub', display('The real model of the flat with every device in its place')));
+      g.appendChild(hero); selKey = 'house-map'; mark(); return;
+    }
     if (page === 'security' || page === 'energy' || page === 'cameras') { renderReadings(g); return; }
     if (page === 'insights') { g.innerHTML = insightsHtml(); mark(); return; }
     if (page === 'health') { g.innerHTML = healthHtml(); mark(); return; }
     document.body.classList.toggle('home',page === 'now');
     if (page === 'now') {
       g.appendChild(hubHome(states,T,SPOTIFY,nameOf,entArea,sceneTiles(),ws && ws.url.replace(/^ws/,'http'),meterHistory,ringViews()));
-      var mapTile=el('div','tile nav',display('House map'));mapTile.dataset.kind='map';mapTile.dataset.key='house-map';g.insertBefore(mapTile,g.firstChild.nextSibling);
+      var mapTile=el('div','tile nav map-strip',display('House map')+' · 3D');mapTile.dataset.kind='map';mapTile.dataset.key='house-map';g.insertBefore(mapTile,g.firstChild.nextSibling);
       g.appendChild(statusStrip());
     }
     var secs = page==='rooms'?roomSections(g):sectionsFor(page), count = 0;
