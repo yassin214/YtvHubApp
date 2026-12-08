@@ -158,7 +158,9 @@
     return entArea[e];
   }
   function roomTiles() {
-    var lights = Object.keys(states).filter(function (e) { return dom(e) === 'light' && eligible(e) && !/_segment_\d+$/.test(e); }), byArea = {}, rooms = [];
+    // v2.7.5 (08.12.26): group actions address each lamp once, by its reliable path - the Bluetooth twins (ha_govee_led_ble: the same ceiling
+    // lamps and TV lights that are also reached over LAN / MQTT) made a whole "all lights off" call fail with "The device command failed" (20:55).
+    var lights = Object.keys(states).filter(function (e) { return dom(e) === 'light' && eligible(e) && !/_segment_\d+$/.test(e) && !DUP_HIDE[e] && entPlat[e] !== 'ha_govee_led_ble' && states[e].state !== 'unavailable'; }), byArea = {}, rooms = [];
     lights.forEach(function (e) { var a = lightArea(e) || 'Other'; (byArea[a] = byArea[a] || []).push(e); });
     if (lights.length) rooms.push({ key: 'room|*', kind: 'room', name: T('All lights'), eids: lights });
     Object.keys(byArea).sort(function (a, b) { return a === 'Other' ? 1 : b === 'Other' ? -1 : a.localeCompare(b); }).forEach(function (a) { rooms.push({ key: 'room|' + a, kind: 'room', name: T(roomName(a)), en: roomName(a), eids: byArea[a] }); });
@@ -279,7 +281,7 @@
     items.sort((a,b)=>a.name.localeCompare(b.name)).forEach(function(t){if(!groups.has(t.group))groups.set(t.group,[]);groups.get(t.group).push(t);});
     var titles={light:'Lights',fan:'Fans',climate:'Climate',vacuum:'Robots',camera:'Cameras',media_player:'Media',switch:'Switches',sensor:'Sensors',binary_sensor:'Binary sensors',device:'Devices',device_tracker:'Device trackers'};
     var sections=Array.from(groups.keys()).sort().map(k=>({title:display(titles[k]||k.replace(/_/g,' ')),tiles:groups.get(k)}));
-    var lights=items.filter(t=>t.kind==='light').map(t=>t.eid);
+    var lights=items.filter(t=>t.kind==='light'&&entPlat[t.eid]!=='ha_govee_led_ble'&&states[t.eid]&&states[t.eid].state!=='unavailable').map(t=>t.eid);
     if(lights.length)sections.unshift({title:display(selectedRoom),tiles:[{key:'roomlights|'+selectedRoom,kind:'room',name:T('All lights'),eids:lights}]});
     return sections;
   }
