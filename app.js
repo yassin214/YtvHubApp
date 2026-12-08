@@ -238,7 +238,11 @@
       .map(function (t) { return { key: 'rt|' + t.key, kind: 'ent', eid: t.eid, name: t.name }; });
   }
   var selectedRoom = '', areaNames = [], roomsLoading = false, nextRoomsRetry = 0;
-  var hardwareDomains = new Set('light switch fan climate vacuum camera media_player sensor binary_sensor cover lock alarm_control_panel remote siren humidifier water_heater valve device_tracker button number select event update'.split(' '));
+  // v2.7.3 (08.12.26, owner: "it shows all registered devices and details that shouldn't be shown for a user"): the Rooms page lists only what a
+  // person operates - lights, fans, AC, the robot, covers, locks - plus the switches named in ROOM_SWITCH_OK. No sensors, buttons, settings,
+  // update / tracker entities, media players or bare register records. Plugs and sockets never appear here (no plug is ever switched off).
+  var hardwareDomains = new Set('light switch fan climate vacuum cover lock'.split(' '));
+  var ROOM_SWITCH_OK = { 'switch.water_heater': 1 };
   function loadRoomDirectory() {
     if (DEMO || privateMap || roomsLoading || Date.now()<nextRoomsRetry) return;
     roomsLoading=true;
@@ -256,22 +260,18 @@
     Object.keys(states).forEach(function(e){
       var domain=dom(e);
       if(!eligible(e)||!hardwareDomains.has(domain)||DUP_HIDE[e]||/_segment_\d+$/.test(e))return;
-      if(['sensor','binary_sensor','button','number','select','event','update','device_tracker'].includes(domain)&&!entDev[e]&&!entArea[e]&&!fallback[e])return;
+      if(domain==='switch'&&!ROOM_SWITCH_OK[e])return;
       var a=roomName(lightArea(e)||fallback[e]||unassigned);
       var kind=domain==='light'?'light':domain==='vacuum'?'vac':'ent';
       if((domain==='light'||domain==='fan')&&((entLab[e]||[]).includes('not_in_room_rules')||HIDE_RX.test(e+' '+rawName(e))))kind='roomStatus';
       seen.add(e);
       ensure(a).push({key:'roomdev|'+e,kind:kind,eid:e,name:nameOf(e),group:domain});
     });
-    (directory.devices||[]).forEach(function(d,i){
-      if(d.entities.some(e=>seen.has(e)))return;
-      ensure(roomName(d.room)).push({key:'roomrecord|'+i,kind:'roomRecord',name:display(d.name),group:'device'});
-    });
-    var names=Array.from(rooms.keys()).sort((a,b)=>a===b?0:a==='Living Room'?-1:b==='Living Room'?1:a===unassigned?1:b===unassigned?-1:a.localeCompare(b));
-    if(!rooms.has(selectedRoom)&&selectedRoom!=='*')selectedRoom=names[0]||'';
+    var names=Array.from(rooms.keys()).filter(a=>rooms.get(a).length>0).sort((a,b)=>a===b?0:a==='Living Room'?-1:b==='Living Room'?1:a===unassigned?1:b===unassigned?-1:a.localeCompare(b));
+    if(names.indexOf(selectedRoom)<0&&selectedRoom!=='*')selectedRoom=names[0]||'';
     var strip=el('div','room-subtabs');strip.setAttribute('role','tablist');grid.appendChild(strip);
     names.concat('*').forEach(function(a){
-      var b=el('button','room-subtab nav',a==='*'?T('All lights'):a===unassigned?(LANG==='ar'?'غير معيّن':'Unassigned'):display(a));
+      var b=el('button','room-subtab nav',a==='*'?T('All lights'):a===unassigned?(LANG==='ar'?'البيت':'Whole home'):display(a));
       b.dataset.kind='roomtab';b.dataset.room=a;b.dataset.key='roomtab|'+a;b.setAttribute('role','tab');b.setAttribute('aria-selected',String(a===selectedRoom));strip.appendChild(b);
     });
     if(selectedRoom==='*')return [{title:T('All lights'),tiles:roomTiles()}];
