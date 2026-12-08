@@ -143,3 +143,9 @@ body {background:radial-gradient(ellipse at center,#061719,#020708 72%);}
 .room-subtab{background:#082127;color:#d9f7f7;border:1px solid #286975;border-radius:8px;font:inherit;padding:8px 15px}
 .room-subtab[aria-selected=true]{background:#11424b;border-color:#43e3ed}
 .room-subtab.sel{outline:3px solid #78faff}
+
+/* v2.7.4 (08.12.26): the 3D house viewer gets a real entry - its own tab with one large tile, and a readable button on Home. */
+.tile.map-hero { width:1000px; height:320px; margin:90px auto 0; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; border-color:#38888e; }
+.tile.map-hero .name { font-size:58px; max-height:none; color:#8efaff; }
+.tile.map-hero .sub { position:static; font-size:27px; margin-top:22px; color:#aee8eb; }
+body.home .tile.map-strip { width:auto; height:auto; min-height:62px; padding:14px 28px; font-size:29px; display:flex; align-items:center; justify-content:center; border-radius:14px; border-color:#38888e; color:#8efaff; }
