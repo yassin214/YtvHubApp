@@ -778,7 +778,7 @@
         onrequestcontentcontext: function () {
           var items = [];
           PAGES.forEach(function (p) { items.push(vi.buildVoiceInteractionContentContextItem(0, 0, p.name, [p.name.toLowerCase()], p.id === page)); });
-          visibleTiles().forEach(function (t) { var tl = model[t.dataset.key]; if (!tl) return; var r = t.getBoundingClientRect(), n = tl.name; items.push(vi.buildVoiceInteractionContentContextItem(Math.round(r.left), Math.round(r.top), n, [n.toLowerCase()], t.classList.contains('sel'))); });
+          visibleTiles().forEach(function (t) { var tl = model[t.dataset.key]; if (!tl) return; var r = t.getBoundingClientRect(), n = tl.eid ? rawName(tl.eid) : (tl.en || tl.name); /* v2.7.7 owner 09.12.26 "English voice communication only": voice names are always English */ items.push(vi.buildVoiceInteractionContentContextItem(Math.round(r.left), Math.round(r.top), n, [n.toLowerCase()], t.classList.contains('sel'))); });
           beacon('voice.context', { items: items.length }); toast('🎤 listening — say a page, room or tile name'); return vi.buildVoiceInteractionContentContextResponse(items);
         },
         ontitleselection: function (title) { beacon('voice.title', { title: title }); toast('🎤 title: ' + title); return voiceSelectTitle(title); },
