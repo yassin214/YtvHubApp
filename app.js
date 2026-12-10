@@ -449,10 +449,15 @@
   function renderReadings(grid) {
     var count = 0;
     if (page === 'energy') grid.appendChild(el('div', 'dim', 'AED at ' + (aedPerKwh() * 100).toFixed(2) + ' fils/kWh - SEWA as billed: ' + Math.round(TARIFF.slab1 * 100) + ' + ' + Math.round(TARIFF.surcharge * 100) + ' fils surcharge + ' + Math.round(TARIFF.vat * 100) + ' % VAT (' + (aedPerKwh(true) * 100).toFixed(1) + ' fils above ' + TARIFF.slabAt.toLocaleString('en') + ' kWh a month)'));
-    var groups = page === 'cameras' ? ['ring','echo','camera'] : page === 'security' ? ['security'] : ['power', 'energy'];
+    /* v2.7.11 owner 10.12.26 "Yes i want that": this billing month per device. Home Assistant keeps one Utility Meter per metered device
+       (sensor.*_this_bill, resets on the 18th = the SEWA billing day); the total is priced with the real slabs. */
+    var BILL = /_this_bill$/;
+    var groups = page === 'cameras' ? ['ring','echo','camera'] : page === 'security' ? ['security'] : ['bill', 'power', 'energy'];
     groups.forEach(function (group) {
       var ids = Object.keys(states).filter(function (id) {
         if (entArea[id] === '\u0000hidden') return false;
+        if (group === 'bill') return dom(id) === 'sensor' && BILL.test(id);
+        if (group === 'energy' && BILL.test(id)) return false;
         if(group==='ring')return ringViews().includes(id);
         if(group==='echo')return dom(id)==='camera' && /echo|alexa|amazon/i.test(id+' '+rawName(id));
         if(group==='camera' && (ringViews().includes(id)||/echo|alexa|amazon/i.test(id+' '+rawName(id))))return false;
@@ -460,14 +465,23 @@
         return group === 'camera' ? dom(id) === 'camera' && !/last_recording/i.test(id) : dom(id) === 'sensor' && meterKind(states[id]) === group;
       }).sort(function (a, b) { return nameOf(a).localeCompare(nameOf(b)); });
       if (!ids.length) return;
-      grid.appendChild(el('div', 'area', display({ring:'Ring',echo:'Echo cameras',security:'Security', camera:'Other cameras', power:'Power', energy:'Energy meters'}[group])));
+      grid.appendChild(el('div', 'area', display({ring:'Ring',echo:'Echo cameras',security:'Security', camera:'Other cameras', power:'Power', energy:'Energy meters (since installed)', bill:'This bill - since the 18th'}[group])));
       var row = el('div', 'row'); grid.appendChild(row);
+      if (group === 'bill') {
+        var sum = 0; ids.forEach(function (id) { var v = parseFloat(states[id].state); if (isFinite(v)) sum += v; });
+        var cost = (Math.min(sum, TARIFF.slabAt) * TARIFF.slab1 + Math.max(0, sum - TARIFF.slabAt) * TARIFF.slab2 + sum * TARIFF.surcharge) * (1 + TARIFF.vat);
+        var tot = el('div', 'tile nav reading'); tot.dataset.kind = 'energy'; tot.dataset.key = 'bill-total';
+        tot.appendChild(el('div', 'name', 'All metered devices'));
+        tot.appendChild(el('div', 'state', sum.toFixed(1) + ' kWh · AED ' + cost.toFixed(2)));
+        row.appendChild(tot);
+      }
       ids.forEach(function (id) {
         var s = states[id], tile = el('div', 'tile nav reading');
-        tile.dataset.kind = ['ring','echo','camera'].includes(group)?'camera':group;
+        tile.dataset.kind = ['ring','echo','camera'].includes(group)?'camera':group === 'bill' ? 'energy' : group;
         tile.dataset.key = id;
-        tile.appendChild(el('div', 'name', nameOf(id)));
+        tile.appendChild(el('div', 'name', group === 'bill' ? (s.attributes.friendly_name || id).replace(/ this bill$/i, '').replace(/^.* (?=(Water Heater (MBa|GBa)|Refrigerator|Washer|Microwave|LR SK \d|MR SK \d|BlueNeon)$)/, '') : nameOf(id)));
         tile.appendChild(el('div', 'state', tile.dataset.kind === 'camera' ? T(s.state) + ' · ' + ((entPlat[id]==='ezviz'||id==='camera.hall_h_1702') && !s.attributes.supported_features ? display('Doorbell snapshot') : T('OK for live view')) :
+          group === 'bill' ? (isFinite(parseFloat(s.state)) ? parseFloat(s.state).toFixed(2) + ' kWh · AED ' + (parseFloat(s.state) * aedPerKwh()).toFixed(2) : '0.00 kWh · AED 0.00') :
           T(s.state) + (isFinite(parseFloat(s.state)) ? ' ' + (s.attributes.unit_of_measurement || '') : '') + aedText(s, group)));
         row.appendChild(tile);
       });
