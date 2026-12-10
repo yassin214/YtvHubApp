@@ -433,8 +433,22 @@
     return kind === 'power' || kind === 'energy' ? kind : '';
   }
 
+  /* v2.7.10 owner 10.12.26 "let the hub show the consumption in AED value too". SEWA tariff AS BILLED on the Aug 2026 invoice for Flat 1702
+     (RESI NR): 30 fils/kWh up to 2,000 kWh a month, 33 fils above, + 5 fils/kWh surcharge, + 5 % VAT. A single meter cannot know which slab the
+     flat is in, so tiles use the first slab all-in (36.75 fils); above 2,000 kWh a month the real figure is 39.9 fils. */
+  var TARIFF = { slab1: 0.30, slab2: 0.33, slabAt: 2000, surcharge: 0.05, vat: 0.05 };
+  function aedPerKwh(slab2) { return ((slab2 ? TARIFF.slab2 : TARIFF.slab1) + TARIFF.surcharge) * (1 + TARIFF.vat); }
+  function aedText(s, kind) {
+    var v = parseFloat(s.state), u = (s.attributes.unit_of_measurement || '').trim();
+    if (!isFinite(v)) return '';
+    if (kind === 'energy') { var kwh = u === 'Wh' ? v / 1000 : u === 'MWh' ? v * 1000 : u === 'kWh' ? v : NaN; return isFinite(kwh) ? ' · AED ' + (kwh * aedPerKwh()).toFixed(2) : ''; }
+    if (kind === 'power') { var kw = u === 'kW' ? v : u === 'W' ? v / 1000 : NaN; return isFinite(kw) && kw > 0 ? ' · AED ' + (kw * aedPerKwh()).toFixed(2) + '/h' : ''; }
+    return '';
+  }
+
   function renderReadings(grid) {
     var count = 0;
+    if (page === 'energy') grid.appendChild(el('div', 'dim', 'AED at ' + (aedPerKwh() * 100).toFixed(2) + ' fils/kWh - SEWA as billed: ' + Math.round(TARIFF.slab1 * 100) + ' + ' + Math.round(TARIFF.surcharge * 100) + ' fils surcharge + ' + Math.round(TARIFF.vat * 100) + ' % VAT (' + (aedPerKwh(true) * 100).toFixed(1) + ' fils above ' + TARIFF.slabAt.toLocaleString('en') + ' kWh a month)'));
     var groups = page === 'cameras' ? ['ring','echo','camera'] : page === 'security' ? ['security'] : ['power', 'energy'];
     groups.forEach(function (group) {
       var ids = Object.keys(states).filter(function (id) {
@@ -454,7 +468,7 @@
         tile.dataset.key = id;
         tile.appendChild(el('div', 'name', nameOf(id)));
         tile.appendChild(el('div', 'state', tile.dataset.kind === 'camera' ? T(s.state) + ' · ' + ((entPlat[id]==='ezviz'||id==='camera.hall_h_1702') && !s.attributes.supported_features ? display('Doorbell snapshot') : T('OK for live view')) :
-          T(s.state) + (isFinite(parseFloat(s.state)) ? ' ' + (s.attributes.unit_of_measurement || '') : '')));
+          T(s.state) + (isFinite(parseFloat(s.state)) ? ' ' + (s.attributes.unit_of_measurement || '') : '') + aedText(s, group)));
         row.appendChild(tile);
       });
       count += ids.length;
