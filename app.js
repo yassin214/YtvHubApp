@@ -244,7 +244,7 @@
   // person operates - lights, fans, AC, the robot, covers, locks - plus the switches named in ROOM_SWITCH_OK. No sensors, buttons, settings,
   // update / tracker entities, media players or bare register records. Plugs and sockets never appear here (no plug is ever switched off).
   var hardwareDomains = new Set('light switch fan climate vacuum cover lock'.split(' '));
-  var ROOM_SWITCH_OK = { 'switch.water_heater': 1 };
+  var ROOM_SWITCH_OK = { 'switch.water_heater': 1, 'switch.gba_water_heater': 1 };
   function loadRoomDirectory() {
     if (DEMO || privateMap || roomsLoading || Date.now()<nextRoomsRetry) return;
     roomsLoading=true;
